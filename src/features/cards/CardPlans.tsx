@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import type { Card, InstallmentPlan, Month, Snapshot } from '../../domain/types';
+import type { Card, InstallmentPlan, InvoiceItem, Month, Snapshot } from '../../domain/types';
 import { compareMonth, monthLabel } from '../../domain/month';
-import { installmentDueMonth } from '../../domain/installments';
+import { installmentDueMonth, pendingInstallments } from '../../domain/installments';
 import { deletePlan, useWrite } from '../../data/mutations';
 import Money from '../../ui/Money';
 
-function PlanRow({ plan, today }: { plan: InstallmentPlan; today: Month }) {
+function PlanRow({ plan, today, items, cardId }: { plan: InstallmentPlan; today: Month; items: InvoiceItem[]; cardId: string }) {
   const [confirm, setConfirm] = useState(false);
   const remove = useWrite(() => deletePlan(plan.id));
   const last = installmentDueMonth(plan, plan.totalInstallments);
-  const left = Array.from({ length: plan.totalInstallments }, (_, k) => installmentDueMonth(plan, k + 1))
-    .filter((m) => compareMonth(m, today) >= 0).length;
+  // Due this month or later, AND not already captured by a real invoice item (an imported invoice can
+  // bring the current month's installment in before this component re-renders with a later `today`).
+  const left = pendingInstallments([plan], items, cardId).filter((p) => compareMonth(p.dueMonth, today) >= 0).length;
   return (
     <li className="border-b border-line py-2">
       <div className="flex items-center gap-4 text-sm">
@@ -40,5 +41,5 @@ export default function CardPlans({ card, snapshot, today }: { card: Card; snaps
     .filter((p) => p.cardId === card.id && compareMonth(installmentDueMonth(p, p.totalInstallments), today) >= 0)
     .sort((a, b) => compareMonth(a.firstDueMonth, b.firstDueMonth) || a.description.localeCompare(b.description));
   if (plans.length === 0) return <p className="text-sm text-muted">Nenhuma compra parcelada em andamento.</p>;
-  return <ul>{plans.map((p) => <PlanRow key={p.id} plan={p} today={today} />)}</ul>;
+  return <ul>{plans.map((p) => <PlanRow key={p.id} plan={p} today={today} items={snapshot.items} cardId={card.id} />)}</ul>;
 }

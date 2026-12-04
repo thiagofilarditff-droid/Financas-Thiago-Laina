@@ -44,3 +44,16 @@ test('"Excluir" asks for confirmation before deleting the plan', async () => {
   await user.click(screen.getByRole('button', { name: 'Confirmar exclusão?' }));
   expect(deletePlan).toHaveBeenCalledWith('plan-tv');
 });
+
+test('does not count this month\'s installment as remaining once the invoice already brought it in as a real item', () => {
+  // Real case: a 2x Amazon purchase whose last installment arrived in this month's invoice.
+  const twoX: InstallmentPlan = { ...tvPlan, id: 'plan-amazon', description: 'AMAZON BR AMAZON',
+    totalInstallments: 2, firstDueMonth: '2026-11', installmentCents: 5411 };
+  const real = { ...seedSnapshot, cards: [nubankCard], plans: [twoX],
+    items: [{ id: 'i1', invoiceId: 'inv-1', date: null, description: 'AMAZON BR AMAZON', amountCents: 5411,
+      category: 'Outras', installmentN: 2, installmentTotal: 2, planId: 'plan-amazon', expenseId: null }] };
+  render(<QueryClientProvider client={new QueryClient()}>
+    <CardPlans card={nubankCard} snapshot={real} today="2026-12" /></QueryClientProvider>);
+  const row = screen.getByText('AMAZON BR AMAZON').closest('li')!;
+  expect(row).toHaveTextContent('faltam 0 de 2');
+});

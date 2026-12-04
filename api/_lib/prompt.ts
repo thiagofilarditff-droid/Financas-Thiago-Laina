@@ -25,7 +25,8 @@ Sua tarefa é analisar rigorosamente o documento anexo (PDF da fatura de cartão
    - SEMPRE que identificar uma compra parcelada:
      * installmentInfo: informe a string no padrão "03/10" (com 2 dígitos, ex: "01/06", "03/10").
      * description: limpe o nome do estabelecimento retirando o sufixo numérico da parcela (ex: para "MAGAZINE LUIZA 03/10", use description "MAGAZINE LUIZA" e installmentInfo "03/10"). Isso é indispensável para conciliação automática com os próximos meses sem gerar duplicidade.
-   - Para compras não parceladas, deixe installmentInfo vazio.`;
+   - Para compras não parceladas, deixe installmentInfo vazio.
+   - CUIDADO: um código de loja/terminal seguido da cidade ou sigla do estado (ex: "PAGUE MENOS@ 12 1 DF", "LOJA 045 SP") NÃO é parcela, mesmo contendo números separados por espaço. Só é parcela quando os dois números aparecem juntos, separados por "/" ou "DE" (ex: "03/10", "PARC 03 DE 10"), colados ou imediatamente ao lado do nome do estabelecimento. Na dúvida, deixe installmentInfo vazio em vez de arriscar.`;
 
 export type CardRef = { id: string; name: string; bank: string; holder: string };
 
