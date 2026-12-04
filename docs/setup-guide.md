@@ -130,7 +130,6 @@ fica **só** no Vercel — nunca em variáveis `VITE_*`, que iriam para o navega
 1. No painel do Vercel, abra o projeto → **Settings → Environment Variables**.
 2. Adicione, para Production (e Preview, se quiser):
    - `GEMINI_API_KEY` = a chave copiada
-   - `GEMINI_MODEL` (opcional; pode deixar em branco ou apagar). Se o nome não existir para a sua chave, o app tenta outros modelos sozinho
    - `SUPABASE_URL` = a *Project URL* do Supabase (a mesma do passo 6 da Parte 1)
    - `SUPABASE_ANON_KEY` = a chave *anon public* do Supabase
 3. Faça um novo deploy (**Deployments → Redeploy**) para as variáveis valerem.
@@ -208,7 +207,6 @@ variáveis abaixo (nome exatamente como escrito, sem aspas):
 | `SUPABASE_URL` | O mesmo valor de `VITE_SUPABASE_URL` |
 | `SUPABASE_ANON_KEY` | O mesmo valor de `VITE_SUPABASE_ANON_KEY` |
 | `GEMINI_API_KEY` | Google AI Studio → a chave criada na Parte 2 |
-| `GEMINI_MODEL` | (opcional) deixe sem preencher; o app escolhe um modelo disponível |
 
 Nunca use a chave **service_role** do Supabase aqui. Clique em **Deploy** e
 espere terminar (1–3 minutos). O Vercel mostra o endereço do app, algo como

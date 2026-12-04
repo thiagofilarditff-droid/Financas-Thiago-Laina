@@ -17,14 +17,15 @@ describe('isModelNotFound', () => {
 describe('candidateModels', () => {
   test('puts the preferred model first, then the configured one, without duplicates', () => {
     expect(candidateModels('gemini-flash-latest', 'gemini-2.5-flash')).toEqual([
-      'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest',
+      'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite',
     ]);
+    expect(candidateModels()[0]).toBe('gemini-flash-lite-latest');
     expect(candidateModels('meu-modelo')[0]).toBe('meu-modelo');
   });
 });
 
 describe('rankListedModels', () => {
-  test('keeps usable flash models, stable before preview before lite, dropping the rest', () => {
+  test('keeps usable flash models: stable lite, stable flash, then previews; drops the rest', () => {
     const ranked = rankListedModels([
       { name: 'models/gemini-2.5-flash-lite', supportedActions: ['generateContent'] },
       { name: 'models/gemini-3-flash-preview', supportedActions: ['generateContent'] },
@@ -35,7 +36,7 @@ describe('rankListedModels', () => {
       { name: 'models/gemini-2.5-pro', supportedActions: ['generateContent'] },
       { name: 'models/gemini-1.5-flash', supportedActions: ['countTokens'] },
     ]);
-    expect(ranked).toEqual(['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite']);
+    expect(ranked).toEqual(['gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3-flash-preview']);
   });
 });
 
@@ -43,8 +44,8 @@ describe('generateWithFallback', () => {
   test('moves on to the next known name when a model is not found', async () => {
     const run = vi.fn().mockRejectedValueOnce(notFound()).mockResolvedValueOnce('{"ok":1}');
     const out = await generateWithFallback({ run, list: vi.fn() });
-    expect(out).toEqual({ text: '{"ok":1}', model: 'gemini-2.5-flash' });
-    expect(run.mock.calls.map((c) => c[0])).toEqual(['gemini-flash-latest', 'gemini-2.5-flash']);
+    expect(out).toEqual({ text: '{"ok":1}', model: 'gemini-flash-latest' });
+    expect(run.mock.calls.map((c) => c[0])).toEqual(['gemini-flash-lite-latest', 'gemini-flash-latest']);
   });
   test('asks which models the key can use when every known name is not found', async () => {
     const run = vi.fn(async (m: string) => {

@@ -5,7 +5,7 @@ import type { ParsedItem } from '../../src/domain/installments';
 import { buildUserPrompt, CATEGORIES, RESPONSE_SCHEMA, SYSTEM_PROMPT, type CardRef } from './prompt.js';
 
 export const MAX_PDF_BYTES = 3 * 1024 * 1024;
-export const GENERATE_TIMEOUT_MS = 50_000;
+export const GENERATE_TIMEOUT_MS = 55_000;
 
 export const ERROR_MESSAGES = {
   401: 'Sessão expirada. Entre novamente.',

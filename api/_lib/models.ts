@@ -2,7 +2,8 @@
 // alias, so the function tries a few known names and, if all are "not found", asks Google which
 // models this key can use.
 
-export const DEFAULT_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest'];
+// Lite models first: reading an invoice is mostly transcription, and they answer several times faster.
+export const DEFAULT_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
 
 export type ListedModel = { name?: string; supportedActions?: string[] };
 
@@ -20,14 +21,14 @@ export function isModelNotFound(err: unknown): boolean {
 
 const EXCLUDED = /(image|tts|live|audio|embedding|robotics|computer|vision|thinking|learnlm|gemma|aqa|imagen|veo|8b)/i;
 
-/** Flash models that can generate content, best first: stable before preview before lite, newest first. */
+/** Flash models that can generate content, best first: stable lite, stable flash, then previews; newest first. */
 export function rankListedModels(models: ListedModel[]): string[] {
   const scored: { name: string; score: number }[] = [];
   for (const m of models) {
     const name = (m.name ?? '').replace(/^models\//, '');
     if (!/^gemini-/.test(name) || !/flash/.test(name) || EXCLUDED.test(name)) continue;
     if (m.supportedActions && !m.supportedActions.includes('generateContent')) continue;
-    const group = /lite/.test(name) ? 2 : /(preview|exp)/.test(name) ? 1 : 0;
+    const group = (/(preview|exp)/.test(name) ? 2 : 0) + (/lite/.test(name) ? 0 : 1);
     const version = /latest/.test(name) ? 99 : parseFloat(/gemini-(\d+(?:\.\d+)?)/.exec(name)?.[1] ?? '0');
     scored.push({ name, score: group * 1000 - version });
   }

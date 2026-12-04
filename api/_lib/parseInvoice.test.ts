@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { parseInvoicePdf, ParseError, normalizeDate } from './parseInvoice';
+import { GENERATE_TIMEOUT_MS, parseInvoicePdf, ParseError, normalizeDate } from './parseInvoice';
 
 const cards = [
   { id: 'c1', name: 'Nubank Thiago', bank: 'Nubank', holder: 'Thiago' },
@@ -87,7 +87,7 @@ describe('parseInvoicePdf', () => {
       const gen = vi.fn(() => new Promise<string>(() => {}));
       const p = parseInvoicePdf(b64, cards, gen);
       const assertion = expect(p).rejects.toMatchObject({ status: 504 });
-      await vi.advanceTimersByTimeAsync(50_000);
+      await vi.advanceTimersByTimeAsync(GENERATE_TIMEOUT_MS);
       await assertion;
     } finally {
       vi.useRealTimers();

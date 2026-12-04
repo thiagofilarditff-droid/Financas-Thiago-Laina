@@ -21,23 +21,32 @@ const realGenerate: Generate = async ({ pdfBase64, systemPrompt, userPrompt, res
   const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS);
   try {
     const { text, model } = await generateWithFallback({
-      configured: process.env.GEMINI_MODEL,
       preferred: lastGoodModel,
       run: async (model) => {
-        const response = await ai.models.generateContent({
-          model,
-          contents: {
-            parts: [{ inlineData: { mimeType: 'application/pdf', data: pdfBase64 } }, { text: userPrompt }],
-          },
-          config: {
-            systemInstruction: systemPrompt,
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-            responseSchema: responseSchema as never,
-            abortSignal: controller.signal,
-          },
-        });
-        return response.text ?? '';
+        const started = Date.now();
+        try {
+          const response = await ai.models.generateContent({
+            model,
+            contents: {
+              parts: [{ inlineData: { mimeType: 'application/pdf', data: pdfBase64 } }, { text: userPrompt }],
+            },
+            config: {
+              systemInstruction: systemPrompt,
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+              responseSchema: responseSchema as never,
+              abortSignal: controller.signal,
+            },
+          });
+          const u = response.usageMetadata;
+          console.info(
+            `[parse-invoice] ok model=${model} ms=${Date.now() - started} in=${u?.promptTokenCount} out=${u?.candidatesTokenCount} thinking=${u?.thoughtsTokenCount ?? 0}`,
+          );
+          return response.text ?? '';
+        } catch (err) {
+          console.error(`[parse-invoice] attempt model=${model} ms=${Date.now() - started} failed`);
+          throw err;
+        }
       },
       list: async () => {
         const listed: ListedModel[] = [];
