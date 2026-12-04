@@ -17,10 +17,16 @@ export const ERROR_MESSAGES = {
 export type ErrorStatus = keyof typeof ERROR_MESSAGES;
 
 export class ParseError extends Error {
-  constructor(public readonly status: ErrorStatus) {
+  /** `reason` is for the server log only (never sent to the browser); it never holds PDF content. */
+  constructor(public readonly status: ErrorStatus, public readonly reason?: string) {
     super(ERROR_MESSAGES[status]);
     this.name = 'ParseError';
   }
+}
+
+function describeCause(err: unknown): string {
+  const raw = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  return raw.replace(/AIza[0-9A-Za-z_-]{10,}/g, '[chave]').replace(/\s+/g, ' ').slice(0, 300);
 }
 
 export type ParsedInvoice = {
@@ -142,7 +148,7 @@ async function callWithTimeout(generate: Generate, req: GenerateRequest): Promis
     return await Promise.race([generate(req), timeout]);
   } catch (err) {
     if (err instanceof ParseError) throw err;
-    throw new ParseError(isQuota(err) ? 429 : 502);
+    throw new ParseError(isQuota(err) ? 429 : 502, `gemini: ${describeCause(err)}`);
   } finally {
     clearTimeout(timer);
   }
@@ -163,14 +169,17 @@ export async function parseInvoicePdf(base64: string, cards: CardRef[], generate
   try {
     json = JSON.parse(stripFence(text));
   } catch {
-    throw new ParseError(502);
+    throw new ParseError(502, 'resposta-nao-json');
   }
   const parsed = modelSchema.safeParse(json);
-  if (!parsed.success) throw new ParseError(502);
+  if (!parsed.success) {
+    const fields = parsed.error.issues.slice(0, 4).map((i) => `${i.path.join('.') || '(raiz)'} ${i.code}`);
+    throw new ParseError(502, `schema: ${fields.join('; ')}`);
+  }
   const d = parsed.data;
 
   const dueDate = normalizeDate(d.invoiceDueDate);
-  if (!dueDate) throw new ParseError(502);
+  if (!dueDate) throw new ParseError(502, 'vencimento-invalido');
 
   const items: ParsedItem[] = d.transactions.map((t) => {
     const { n, total } = parseInstallment(t.installmentInfo);

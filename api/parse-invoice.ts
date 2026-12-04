@@ -48,7 +48,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   const url = process.env.SUPABASE_URL;
   const anonKey = process.env.SUPABASE_ANON_KEY;
-  if (!token || !url || !anonKey) return fail(res, token ? 502 : 401);
+  if (!token || !url || !anonKey) {
+    if (token) console.error('[parse-invoice] failed status=502 reason=config-ausente (SUPABASE_URL/SUPABASE_ANON_KEY)');
+    return fail(res, token ? 502 : 401);
+  }
   try {
     const { data, error } = await createClient(url, anonKey).auth.getUser(token);
     if (error || !data.user) return fail(res, 401);
@@ -64,8 +67,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json(result);
   } catch (err) {
     const status = err instanceof ParseError ? err.status : 502;
-    // Only the status/error class is logged: never the PDF or its contents.
-    console.error(`[parse-invoice] failed status=${status} class=${err instanceof Error ? err.name : 'unknown'}`);
+    // Logged: status, error class and a short technical reason. Never the PDF or its contents.
+    const reason = err instanceof ParseError && err.reason ? ` reason=${err.reason}` : '';
+    console.error(`[parse-invoice] failed status=${status} class=${err instanceof Error ? err.name : 'unknown'}${reason}`);
     return fail(res, status);
   }
 }

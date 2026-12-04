@@ -146,3 +146,25 @@ test('whitespace in base64 is ignored for the size check', async () => {
   await parseInvoicePdf(ok, cards, gen);
   expect(gen).toHaveBeenCalledOnce();
 });
+
+describe('failure reasons (for the server log only)', () => {
+  test('keeps the Gemini error message, scrubbing anything key-like', async () => {
+    const gen = vi.fn().mockRejectedValue(new Error('API key not valid: AIzaSyA1234567890abcdefghijklmnopqrstu'));
+    const err = await parseInvoicePdf(b64, cards, gen).catch((e) => e);
+    expect(err).toBeInstanceOf(ParseError);
+    expect(err.status).toBe(502);
+    expect(err.reason).toContain('API key not valid');
+    expect(err.reason).not.toContain('AIza');
+  });
+  test('names the invalid fields of the model JSON without echoing values', async () => {
+    const gen = vi.fn().mockResolvedValue(JSON.stringify({ totalAmount: 'segredo-123', transactions: 'x' }));
+    const err = await parseInvoicePdf(b64, cards, gen).catch((e) => e);
+    expect(err.status).toBe(502);
+    expect(err.reason).toMatch(/^schema:/);
+    expect(err.reason).not.toContain('segredo-123');
+  });
+  test('says when the model answered with something that is not JSON', async () => {
+    const err = await parseInvoicePdf(b64, cards, vi.fn().mockResolvedValue('não é json')).catch((e) => e);
+    expect(err.reason).toBe('resposta-nao-json');
+  });
+});
