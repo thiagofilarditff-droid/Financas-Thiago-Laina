@@ -31,7 +31,7 @@ export default function BillsList({ bills, month, onToggle }: {
               <span className="relative grid h-[18px] w-[18px] place-items-center" title={lockedTitle(b)}>
                 <input type="checkbox" aria-label={b.label} checked={b.paid} disabled={!b.canToggle}
                   onChange={(e) => onToggle(b, e.target.checked)}
-                  className="peer h-[18px] w-[18px] cursor-pointer appearance-none rounded-[5px] border-[1.5px] border-[#b9c8c4] bg-card checked:border-good checked:bg-good disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
+                  className="peer h-[18px] w-[18px] cursor-pointer appearance-none rounded-[5px] border-[1.5px] border-line-2 bg-card checked:border-good checked:bg-good disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
                 <span aria-hidden className="pointer-events-none absolute text-xs text-white opacity-0 peer-checked:opacity-100">✓</span>
               </span>
               <span className={b.paid ? 'text-muted' : ''}>

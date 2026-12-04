@@ -57,7 +57,8 @@ export const seedSnapshot: Snapshot = {
   people: [{ id: 'p-thiago', name: 'Thiago' }, { id: 'p-laina', name: 'Laina' }],
   payslips: [thiagoPayslip, lainaPayslip],
   incomes: [defesaIncome],
-  expenses: seedExpenses, entries: [], cards: [], invoices: [], items: [], plans: [], categories: [],
+  expenses: seedExpenses, entries: [], cards: [], invoices: [], items: [], plans: [],
+  categories: ['Moradia', 'Saúde', 'Telefonia', 'Streamings', 'Educação', 'Alimentação', 'Transporte', 'Lazer', 'Outras'],
 };
 
 export const nubankCard: Card = {

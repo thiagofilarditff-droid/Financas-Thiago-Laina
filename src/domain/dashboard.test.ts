@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { seedSnapshot, nubankCard, tvPlan } from './fixtures';
-import { buildDashboard } from './dashboard';
+import { buildDashboard, categoryColorIndex } from './dashboard';
 import { cardLimitUsedCents } from './installments';
 import { compareMonth, currentMonth } from './month';
 import type { Invoice, Snapshot } from './types';
@@ -95,5 +95,19 @@ describe('buildDashboard', () => {
   it('a plan with nothing left after the month is not open', () => {
     const c = buildDashboard(s, '2027-08').cards[0];
     expect(c).toMatchObject({ futureInstallmentsCents: 0, lastProjectedMonth: null, openPlans: 0 });
+  });
+
+  it('each category keeps the same color slot regardless of its rank by amount, or of the order `categories` comes back in', () => {
+    // Saúde is the biggest category some months and Outras the biggest in others; the color must not
+    // follow that ranking, or a category would change color from one month to the next. It also must
+    // not follow snapshot.categories' own order (the database returns those alphabetically).
+    const bySlot = Object.fromEntries(d.categories.map((c) => [c.category, c.colorIndex]));
+    expect(bySlot['Moradia']).toBe(0);
+    expect(bySlot['Saúde']).toBe(1);
+    expect(bySlot['Telefonia']).toBe(2);
+    expect(bySlot['Outras']).toBe(8);
+    // A category outside the standard nine (a custom one the household added) falls back to the same
+    // neutral slot as "Outras", never one of the eight reserved hues.
+    expect(categoryColorIndex('Pets')).toBe(8);
   });
 });

@@ -24,12 +24,27 @@ export interface Dashboard {
   incomes: { label: string; cents: Cents }[];
   bars: DashboardBar[];
   bills: DashboardBill[];
-  categories: { category: string; cents: Cents }[];
+  categories: { category: string; cents: Cents; colorIndex: number }[];
   cards: DashboardCard[];
 }
 
 function addTo(map: Map<string, Cents>, category: string, cents: Cents) {
   map.set(category, (map.get(category) ?? 0) + cents);
+}
+
+/**
+ * Fixed order for color identity (styles.css --cat-1..9), independent of however `snapshot.categories`
+ * happens to come back from the database (alphabetical, in practice) — "Outras" always keeps the last,
+ * neutral slot. A category outside this list (a custom one the household added) falls back to that
+ * same neutral slot rather than stealing one of the eight reserved hues.
+ */
+const STANDARD_CATEGORY_ORDER = ['Moradia', 'Saúde', 'Telefonia', 'Streamings', 'Educação', 'Alimentação', 'Transporte', 'Lazer', 'Outras'];
+
+/** A fixed color slot per category name, so a category keeps the same color across months and never
+ *  follows how big its spend ranks this month. */
+export function categoryColorIndex(category: string): number {
+  const i = STANDARD_CATEGORY_ORDER.indexOf(category);
+  return i === -1 ? STANDARD_CATEGORY_ORDER.length - 1 : i;
 }
 
 export function buildDashboard(s: Snapshot, m: Month): Dashboard {
@@ -70,7 +85,7 @@ export function buildDashboard(s: Snapshot, m: Month): Dashboard {
   bills.sort((a, b) => Number(b.paid) - Number(a.paid) || (a.dueDay ?? 99) - (b.dueDay ?? 99));
 
   // A share chart cannot show negatives (e.g. an invoice whose items exceed its total), so only positive shares stay.
-  const categories = [...byCategory].map(([category, cents]) => ({ category, cents }))
+  const categories = [...byCategory].map(([category, cents]) => ({ category, cents, colorIndex: categoryColorIndex(category) }))
     .filter((c) => c.cents > 0)
     .sort((a, b) => b.cents - a.cents);
 

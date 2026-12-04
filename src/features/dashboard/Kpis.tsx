@@ -3,10 +3,12 @@ import { formatBRL } from '../../domain/money';
 
 function Tile({ label, cents, note, hero = false }: { label: string; cents: number; note: string; hero?: boolean }) {
   return (
-    <div className={`rounded-card border px-[18px] py-4 ${hero ? 'border-accent bg-accent text-white' : 'border-line bg-card'}`}>
-      <div className={`text-[0.72rem] uppercase tracking-[0.07em] ${hero ? 'text-[#cfe9e1]' : 'text-muted'}`}>{label}</div>
-      <div className="mt-1 text-[1.45rem] font-bold tabular-nums">{formatBRL(cents, { symbol: true })}</div>
-      <div className={`mt-0.5 text-[0.78rem] ${hero ? 'text-[#cfe9e1]' : 'text-muted'}`}>{note}</div>
+    <div className={`rounded-card border px-[18px] py-4 ${hero ? 'border-accent bg-accent-soft' : 'border-line bg-card'}`}>
+      <div className="text-[0.72rem] uppercase tracking-[0.07em] text-muted">{label}</div>
+      <div className={`mt-1 font-mono text-[1.45rem] font-bold tabular-nums ${hero ? 'text-accent' : 'text-fg'}`}>
+        {formatBRL(cents, { symbol: true })}
+      </div>
+      <div className="mt-0.5 text-[0.78rem] text-muted">{note}</div>
     </div>
   );
 }

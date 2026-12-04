@@ -4,8 +4,8 @@ import type { Month } from '../../domain/types';
 import { monthLabel } from '../../domain/month';
 import { formatBRL } from '../../domain/money';
 
-const INCOME = '#9fd3c5';
-const EXPENSES = '#0f7a64';
+const INCOME = 'var(--series-income)';
+const EXPENSES = 'var(--series-expenses)';
 const FUTURE_OPACITY = 0.45;
 
 const short = (m: Month) => monthLabel(m).split('/')[0];

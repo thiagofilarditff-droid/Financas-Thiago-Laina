@@ -10,9 +10,9 @@ const items = [
 
 export default function Sidebar() {
   return (
-    <aside className="flex w-64 shrink-0 flex-col gap-6 border-r border-line bg-card p-5">
+    <aside className="flex w-64 shrink-0 flex-col gap-6 border-r border-line bg-nav p-5">
       <div>
-        <div className="text-lg font-extrabold text-fg">Orçamento da Casa</div>
+        <div className="font-mono text-lg font-bold text-accent">Orçamento da Casa</div>
         <div className="text-sm text-muted">Thiago &amp; Laina</div>
       </div>
       <nav className="flex flex-col gap-1">
@@ -23,7 +23,7 @@ export default function Sidebar() {
             end={end}
             className={({ isActive }) =>
               `rounded-inner px-3 py-2 text-sm font-semibold ${
-                isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:text-fg'
+                isActive ? 'bg-nav-on text-fg' : 'text-muted hover:text-fg'
               }`
             }
           >
