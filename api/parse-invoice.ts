@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import { generateWithFallback, type ListedModel } from './_lib/models.js';
 import { ERROR_MESSAGES, GENERATE_TIMEOUT_MS, ParseError, parseInvoicePdf, type Generate } from './_lib/parseInvoice.js';
 
 const bodySchema = z.object({
@@ -11,25 +12,41 @@ const bodySchema = z.object({
     .default([]),
 });
 
+let lastGoodModel: string | undefined; // remembered while this server instance stays warm
+
 const realGenerate: Generate = async ({ pdfBase64, systemPrompt, userPrompt, responseSchema }) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  // v1beta serves the "-latest" aliases and the full structured-output features.
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { apiVersion: 'v1beta' } });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS);
   try {
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL ?? 'gemini-flash-latest',
-      contents: {
-        parts: [{ inlineData: { mimeType: 'application/pdf', data: pdfBase64 } }, { text: userPrompt }],
+    const { text, model } = await generateWithFallback({
+      configured: process.env.GEMINI_MODEL,
+      preferred: lastGoodModel,
+      run: async (model) => {
+        const response = await ai.models.generateContent({
+          model,
+          contents: {
+            parts: [{ inlineData: { mimeType: 'application/pdf', data: pdfBase64 } }, { text: userPrompt }],
+          },
+          config: {
+            systemInstruction: systemPrompt,
+            temperature: 0.1,
+            responseMimeType: 'application/json',
+            responseSchema: responseSchema as never,
+            abortSignal: controller.signal,
+          },
+        });
+        return response.text ?? '';
       },
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.1,
-        responseMimeType: 'application/json',
-        responseSchema: responseSchema as never,
-        abortSignal: controller.signal,
+      list: async () => {
+        const listed: ListedModel[] = [];
+        for await (const m of await ai.models.list()) listed.push({ name: m.name, supportedActions: m.supportedActions });
+        return listed;
       },
     });
-    return response.text ?? '';
+    lastGoodModel = model;
+    return text;
   } finally {
     clearTimeout(timer);
   }
