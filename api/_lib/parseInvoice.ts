@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { toCents } from '../../src/domain/money.js';
 import type { Cents } from '../../src/domain/types';
 import type { ParsedItem } from '../../src/domain/installments';
+import { isModelBusy } from './models.js';
 import { buildUserPrompt, CATEGORIES, RESPONSE_SCHEMA, SYSTEM_PROMPT, type CardRef } from './prompt.js';
 
 export const MAX_PDF_BYTES = 3 * 1024 * 1024;
@@ -12,6 +13,7 @@ export const ERROR_MESSAGES = {
   413: 'O PDF passa de 3 MB. Tente exportar a fatura de novo pelo app do banco.',
   429: 'O limite gratuito da IA foi atingido. Aguarde um minuto e tente de novo.',
   502: 'Não consegui ler esta fatura. Tente de novo ou lance o total à mão.',
+  503: 'O serviço de leitura do Google está sobrecarregado agora. Tente de novo em alguns minutos ou lance o total à mão.',
   504: 'Não consegui ler esta fatura. Tente de novo ou lance o total à mão.',
 } as const;
 export type ErrorStatus = keyof typeof ERROR_MESSAGES;
@@ -148,7 +150,8 @@ async function callWithTimeout(generate: Generate, req: GenerateRequest): Promis
     return await Promise.race([generate(req), timeout]);
   } catch (err) {
     if (err instanceof ParseError) throw err;
-    throw new ParseError(isQuota(err) ? 429 : 502, `gemini: ${describeCause(err)}`);
+    const status = isQuota(err) ? 429 : isModelBusy(err) ? 503 : 502;
+    throw new ParseError(status, `gemini: ${describeCause(err)}`);
   } finally {
     clearTimeout(timer);
   }

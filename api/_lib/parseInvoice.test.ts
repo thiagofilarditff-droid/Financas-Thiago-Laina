@@ -168,3 +168,14 @@ describe('failure reasons (for the server log only)', () => {
     expect(err.reason).toBe('resposta-nao-json');
   });
 });
+
+describe('Google overloaded', () => {
+  test('maps the Gemini 503 high-demand error to a clear 503 message', async () => {
+    const gen = vi.fn().mockRejectedValue(
+      new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'),
+    );
+    const err = await parseInvoicePdf(b64, cards, gen).catch((e) => e);
+    expect(err.status).toBe(503);
+    expect(err.message).toMatch(/sobrecarregado/);
+  });
+});

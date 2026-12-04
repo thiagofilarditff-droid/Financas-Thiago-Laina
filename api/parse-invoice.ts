@@ -16,7 +16,13 @@ let lastGoodModel: string | undefined; // remembered while this server instance 
 
 const realGenerate: Generate = async ({ pdfBase64, systemPrompt, userPrompt, responseSchema }) => {
   // v1beta serves the "-latest" aliases and the full structured-output features.
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { apiVersion: 'v1beta' } });
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: {
+      apiVersion: 'v1beta',
+      // One quick retry per model; then the fallback moves on to another model instead of
+      // spending the whole time budget waiting on a busy one.
+      retryOptions: { attempts: 2, initialDelay: 0.5, maxDelay: 2 },
+    },
+  });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS);
   try {

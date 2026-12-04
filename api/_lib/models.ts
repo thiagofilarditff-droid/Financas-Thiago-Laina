@@ -3,13 +3,33 @@
 // models this key can use.
 
 // Lite models first: reading an invoice is mostly transcription, and they answer several times faster.
-export const DEFAULT_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+export const DEFAULT_MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
 
 export type ListedModel = { name?: string; supportedActions?: string[] };
 
 export function candidateModels(configured?: string, preferred?: string): string[] {
   const all = [preferred, configured?.trim(), ...DEFAULT_MODELS].filter((m): m is string => !!m);
   return [...new Set(all)];
+}
+
+function messageOf(err: unknown): string {
+  const m = (err as { message?: unknown } | null)?.message;
+  return typeof m === 'string' ? m : '';
+}
+
+export function errorStatus(err: unknown): number | undefined {
+  const e = err as { status?: unknown; code?: unknown } | null;
+  if (typeof e?.status === 'number') return e.status;
+  if (typeof e?.code === 'number') return e.code;
+  const m = /"code":\s*(\d{3})/.exec(messageOf(err));
+  return m ? Number(m[1]) : undefined;
+}
+
+/** The model is busy, out of free quota or failing on Google's side: another model may still work. */
+export function isModelBusy(err: unknown): boolean {
+  const status = errorStatus(err);
+  if (status === 429 || status === 500 || status === 503) return true;
+  return /UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand/i.test(messageOf(err));
 }
 
 export function isModelNotFound(err: unknown): boolean {
@@ -48,7 +68,7 @@ export async function generateWithFallback(opts: {
     try {
       return { text: await opts.run(model), model };
     } catch (err) {
-      if (!isModelNotFound(err)) throw err;
+      if (!isModelNotFound(err) && !isModelBusy(err)) throw err;
       lastErr = err;
       return null;
     }
