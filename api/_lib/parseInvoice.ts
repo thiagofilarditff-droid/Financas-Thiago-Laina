@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { toCents } from '../../src/domain/money';
+import { toCents } from '../../src/domain/money.js';
 import type { Cents } from '../../src/domain/types';
 import type { ParsedItem } from '../../src/domain/installments';
-import { buildUserPrompt, CATEGORIES, RESPONSE_SCHEMA, SYSTEM_PROMPT, type CardRef } from './prompt';
+import { buildUserPrompt, CATEGORIES, RESPONSE_SCHEMA, SYSTEM_PROMPT, type CardRef } from './prompt.js';
 
 export const MAX_PDF_BYTES = 3 * 1024 * 1024;
 export const GENERATE_TIMEOUT_MS = 50_000;

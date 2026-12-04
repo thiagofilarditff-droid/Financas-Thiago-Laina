@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
-import { ERROR_MESSAGES, GENERATE_TIMEOUT_MS, ParseError, parseInvoicePdf, type Generate } from './_lib/parseInvoice';
+import { ERROR_MESSAGES, GENERATE_TIMEOUT_MS, ParseError, parseInvoicePdf, type Generate } from './_lib/parseInvoice.js';
 
 const bodySchema = z.object({
   fileBase64: z.string().min(1),
