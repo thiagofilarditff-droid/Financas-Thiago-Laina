@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import ThemeToggle from './ThemeToggle';
 
 const items = [
   { to: '/', label: 'Painel', end: true },
@@ -31,6 +32,9 @@ export default function Sidebar() {
           </NavLink>
         ))}
       </nav>
+      <div className="mt-auto">
+        <ThemeToggle />
+      </div>
     </aside>
   );
 }

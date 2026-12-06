@@ -1,7 +1,13 @@
 @import 'tailwindcss';
 
-/* Mesa de Operações: escuro, institucional, números em mono, um único dourado reservado para o saldo. */
+/*
+ * Two themes, chosen with the button in the sidebar (stored per browser; see src/ui/ThemeToggle.tsx).
+ * Dark (default) — "Mesa de Operações": institutional, mono numbers, gold reserved for highlights.
+ * Light — clean white cards on a light grey page, green for money in, red for money out.
+ * Categorical colors are the validated palette (dataviz skill), stepped for each surface.
+ */
 :root {
+  color-scheme: dark;
   --bg: #0b1320;
   --fg: #e7ecf5;
   --muted: #7c8aa3;
@@ -14,11 +20,9 @@
   --accent-soft: #1c1709;
   --good: #3fa86b;
   --warn: #dc5a4a;
-  --series-income: #3a4a63;
-  --series-expenses: #d9a441;
-  --radius-card: 10px;
-  --radius-inner: 7px;
-  /* Category palette, fixed per category name (not by rank) — validated categorical set + neutral "Outras". */
+  --series-income: #3fa86b;
+  --series-expenses: #e0644f;
+  --track: #1c2a3e;
   --cat-1: #338ced;
   --cat-2: #e76624;
   --cat-3: #00a888;
@@ -30,9 +34,36 @@
   --cat-9: #7c8aa3;
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f2f4f7;
+  --fg: #1b2430;
+  --muted: #5d6878;
+  --line: #e3e7ed;
+  --line-2: #c3cbd6;
+  --card: #ffffff;
+  --nav: #ffffff;
+  --nav-on: #eef1f5;
+  --accent: #17805a;
+  --accent-soft: #e6f4ee;
+  --good: #17805a;
+  --warn: #d4443a;
+  --series-income: #26a37a;
+  --series-expenses: #f0604d;
+  --track: #e8ecf1;
+  --cat-1: #257de0;
+  --cat-2: #f47230;
+  --cat-3: #00b894;
+  --cat-4: #f2a600;
+  --cat-5: #ee7fac;
+  --cat-6: #008a17;
+  --cat-7: #6a4ce2;
+  --cat-8: #ec4647;
+  --cat-9: #9aa1ae;
+}
+
 @theme inline {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-head: 'IBM Plex Mono', ui-monospace, monospace;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --color-bg: var(--bg);
   --color-fg: var(--fg);
@@ -46,6 +77,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-good: var(--good);
   --color-warn: var(--warn);
+  --color-track: var(--track);
   --radius-card: 10px;
   --radius-inner: 7px;
 }
@@ -56,5 +88,4 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  color-scheme: dark;
 }

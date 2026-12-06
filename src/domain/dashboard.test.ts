@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { seedSnapshot, nubankCard, tvPlan } from './fixtures';
 import { buildDashboard, categoryColorIndex } from './dashboard';
-import { cardLimitUsedCents } from './installments';
 import { compareMonth, currentMonth } from './month';
 import type { Invoice, Snapshot } from './types';
 
@@ -22,14 +21,21 @@ describe('buildDashboard', () => {
   });
   afterAll(() => { vi.useRealTimers(); });
 
-  it('KPIs: income, expenses, pending = unpaid bills, surplus and its share of income', () => {
-    expect(d.kpis.incomeCents).toBe(2630628);
+  it('KPIs: income (salaries + other incomes), expenses and how much of them is paid, cards, surplus', () => {
+    expect(d.kpis.incomeCents).toBe(2630628); // Thiago 11.835,24 + Laina 13.071,04 + MD 1.400,00
     expect(d.kpis.expensesCents).toBe(613329 + 15000);
+    expect(d.kpis.expensesPaidCents).toBe(422155); // payroll-deducted ones are always paid
+    expect(d.kpis.cardsCents).toBe(15000); // projected TV installment, no invoice yet
+    expect(d.kpis.cardsPaidCents).toBe(0);
     expect(d.kpis.surplusCents).toBe(d.kpis.incomeCents - d.kpis.expensesCents);
-    const unpaid = d.bills.filter((b) => !b.paid).reduce((sum, b) => sum + b.cents, 0);
-    expect(d.kpis.pendingCents).toBe(unpaid);
-    expect(d.kpis.pendingCents).toBe(613329 + 15000 - 422155);
     expect(d.kpis.surplusPct).toBe(Math.round((d.kpis.surplusCents / d.kpis.incomeCents) * 100));
+  });
+
+  it('cards: a paid invoice counts as paid', () => {
+    const paid = buildDashboard({ ...s, invoices: [{ ...dezInvoice, paid: true }] }, '2026-12');
+    expect(paid.kpis.cardsCents).toBe(154137);
+    expect(paid.kpis.cardsPaidCents).toBe(154137);
+    expect(paid.kpis.expensesPaidCents).toBe(422155 + 154137);
   });
 
   it('surplusPct is 0 without income', () => {
@@ -41,11 +47,17 @@ describe('buildDashboard', () => {
     expect(d.incomes[2].cents).toBe(140000);
   });
 
-  it('bars: 12 months of the year, future after the current month', () => {
-    expect(d.bars).toHaveLength(12);
-    expect(d.bars.map((b) => b.month)[0]).toBe('2026-01');
+  it('bars: the 6 months up to the selected one, future after the current month', () => {
+    expect(d.bars.map((b) => b.month)).toEqual(['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
     for (const b of d.bars) expect(b.future).toBe(compareMonth(b.month, currentMonth()) > 0);
-    expect(d.bars[10]).toMatchObject({ incomeCents: 2630628, expensesCents: 628329 });
+    expect(d.bars[5]).toMatchObject({ incomeCents: 2630628, expensesCents: 628329 });
+  });
+
+  it('bars cross the year boundary', () => {
+    const feb = buildDashboard(s, '2027-02');
+    expect(feb.bars.map((b) => b.month)).toEqual(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02']);
+    expect(feb.bars[3]).toMatchObject({ month: '2026-12', expensesCents: 613329 + 154137 });
+    expect(feb.bars[4]).toMatchObject({ month: '2027-01', incomeCents: 2630628, expensesCents: 613329 + 15000, future: true });
   });
 
   it('categories are sorted descending, drop zeros and include Saúde = 325861', () => {
@@ -56,45 +68,6 @@ describe('buildDashboard', () => {
     // Taya + Clube + projected TV installment (plan without real items → Outras)
     expect(d.categories.find((c) => c.category === 'Outras')!.cents).toBe(3700 + 26000 + 15000);
     expect(d.categories.reduce((sum, c) => sum + c.cents, 0)).toBe(d.kpis.expensesCents);
-  });
-
-  it('bills: expenses and cards of the month, paid first then by due day', () => {
-    expect(d.bills).toHaveLength(12);
-    const firstUnpaid = d.bills.findIndex((b) => !b.paid);
-    expect(d.bills.slice(firstUnpaid).every((b) => !b.paid)).toBe(true);
-    for (const group of [d.bills.slice(0, firstUnpaid), d.bills.slice(firstUnpaid)]) {
-      const days = group.map((b) => b.dueDay ?? 99);
-      expect(days).toEqual([...days].sort((a, b) => a - b));
-    }
-    expect(d.bills[0]).toMatchObject({ label: 'PNR', sublabel: 'Moradia', paid: true, dueDay: 5, canToggle: false });
-    const condo = d.bills.find((b) => b.refId === 'e-condominio')!;
-    expect(condo).toMatchObject({ kind: 'expense', cents: 100000, paid: false, dueDay: 10, canToggle: true });
-    const card = d.bills.find((b) => b.kind === 'card')!;
-    expect(card).toMatchObject({ label: 'Nubank', sublabel: 'Fatura · vence dia 10', cents: 15000, paid: false, dueDay: 10, invoiceId: null, canToggle: false });
-  });
-
-  it('card bill with a real invoice can be toggled', () => {
-    const card = buildDashboard(s, '2026-12').bills.find((b) => b.kind === 'card')!;
-    expect(card).toMatchObject({ cents: 154137, invoiceId: 'inv-dez', canToggle: true });
-  });
-
-  it('cards: invoice of the month, limit used, future installments and open plans', () => {
-    expect(d.cards).toEqual([{
-      cardId: 'c1', name: 'Nubank', holderName: 'Thiago', color: '#8a6fb0',
-      invoiceCents: 15000, limitUsedCents: 154137 + 8 * 15000, limitCents: 1000000,
-      futureInstallmentsCents: 9 * 15000, lastProjectedMonth: '2027-08', openPlans: 1,
-    }]);
-  });
-
-  it('limit used is as of today whatever month is selected, the same as on Cartões', () => {
-    const today = cardLimitUsedCents(s, 'c1', '2026-11');
-    expect(buildDashboard(s, '2027-03').cards[0].limitUsedCents).toBe(today);
-    expect(buildDashboard(s, '2026-01').cards[0].limitUsedCents).toBe(today);
-  });
-
-  it('a plan with nothing left after the month is not open', () => {
-    const c = buildDashboard(s, '2027-08').cards[0];
-    expect(c).toMatchObject({ futureInstallmentsCents: 0, lastProjectedMonth: null, openPlans: 0 });
   });
 
   it('each category keeps the same color slot regardless of its rank by amount, or of the order `categories` comes back in', () => {
@@ -109,5 +82,7 @@ describe('buildDashboard', () => {
     // A category outside the standard nine (a custom one the household added) falls back to the same
     // neutral slot as "Outras", never one of the eight reserved hues.
     expect(categoryColorIndex('Pets')).toBe(8);
+    // The un-itemized part of an invoice is not "Outras": it gets its own slot.
+    expect(categoryColorIndex('Sem detalhamento')).toBe(-1);
   });
 });
