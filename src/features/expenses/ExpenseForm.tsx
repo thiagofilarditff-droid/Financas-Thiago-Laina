@@ -21,6 +21,9 @@ interface Props {
 
 const input = 'rounded-inner border border-line bg-card px-2 py-1 outline-none focus:border-accent';
 const NEW = '__new__';
+/** Pix/boleto or payroll deduction; card only stays for expenses already registered on a card
+ *  (new card spending comes in with the invoice). */
+type How = 'pix' | 'payroll' | 'card';
 
 export default function ExpenseForm({ categories, cards, people, month, initial, busy, error, onCancel, onSubmit, onCreateCategory }: Props) {
   const [name, setName] = useState(initial?.name ?? '');
@@ -29,16 +32,16 @@ export default function ExpenseForm({ categories, cards, people, month, initial,
   const [isFixed, setIsFixed] = useState(initial?.isFixed ?? true);
   const [amount, setAmount] = useState(initial ? formatBRL(initial.defaultCents) : '');
   const [dueDay, setDueDay] = useState(initial?.dueDay != null ? String(initial.dueDay) : '');
-  const [method, setMethod] = useState<Expense['paymentMethod']>(initial?.paymentMethod ?? 'cash');
+  const [how, setHow] = useState<How>(initial?.paymentMethod === 'card' ? 'card' : initial?.payrollDeducted ? 'payroll' : 'pix');
   const [cardId, setCardId] = useState(initial?.cardId ?? '');
-  const [payroll, setPayroll] = useState(initial?.payrollDeducted ?? false);
   const [personId, setPersonId] = useState(initial?.personId ?? '');
   const [startMonth, setStartMonth] = useState<Month>(initial?.startMonth ?? month);
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const [catBusy, setCatBusy] = useState(false);
 
-  const isCard = method === 'card';
+  const isCard = how === 'card';
+  const payroll = how === 'payroll';
   const categoryOptions = category && !categories.includes(category) && category !== NEW ? [...categories, category] : categories;
 
   async function addCategory() {
@@ -72,17 +75,16 @@ export default function ExpenseForm({ categories, cards, people, month, initial,
       setProblem('Escolha o cartão.');
       return;
     }
-    if (!isCard && payroll && !personId) {
+    if (payroll && !personId && !initial?.payrollDeducted) {
       setProblem('Escolha de qual contracheque a despesa é descontada.');
       return;
     }
     setProblem(null);
-    const deducted = !isCard && payroll;
     onSubmit({
       ...(initial ? { id: initial.id } : {}),
       name: name.trim(), category, isFixed, defaultCents: cents, dueDay: day,
-      payrollDeducted: deducted, personId: deducted ? personId : null,
-      paymentMethod: method, cardId: isCard ? cardId : null,
+      payrollDeducted: payroll, personId: payroll ? personId || null : null,
+      paymentMethod: isCard ? 'card' : 'cash', cardId: isCard ? cardId : null,
       startMonth, endMonth: initial?.endMonth ?? null, notes: notes.trim() || null,
     });
   }
@@ -108,37 +110,29 @@ export default function ExpenseForm({ categories, cards, people, month, initial,
           </div>
         )}
       </div>
-      <label className="text-sm font-semibold">Valor padrão
+      <label className="text-sm font-semibold">Valor
         <input className={`${input} mt-1 w-full`} value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>
       <label className="text-sm font-semibold">Dia de vencimento
         <input className={`${input} mt-1 w-full`} value={dueDay} inputMode="numeric" onChange={(e) => setDueDay(e.target.value)} /></label>
-      <div className="text-sm font-semibold">
-        <label>Forma de pagamento
-          <select className={`${input} mt-1 w-full`} value={method}
-            onChange={(e) => setMethod(e.target.value as Expense['paymentMethod'])}>
-            <option value="cash">À vista</option>
-            <option value="card" disabled={cards.length === 0}>Cartão</option>
-          </select></label>
-        {cards.length === 0 && <p className="mt-1 font-normal text-muted">Cadastre um cartão em Cartões primeiro.</p>}
-      </div>
-      {isCard ? (
+      <label className="text-sm font-semibold">Meio de pagamento
+        <select className={`${input} mt-1 w-full`} value={how} onChange={(e) => setHow(e.target.value as How)}>
+          <option value="pix">Pix / boleto</option>
+          <option value="payroll">Desconto em folha</option>
+          {initial?.paymentMethod === 'card' && <option value="card">Cartão</option>}
+        </select></label>
+      {isCard && (
         <label className="text-sm font-semibold">Cartão
           <select required className={`${input} mt-1 w-full`} value={cardId} onChange={(e) => setCardId(e.target.value)}>
             <option value="">Selecione…</option>
             {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
-      ) : (
-        <div className="text-sm font-semibold">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={payroll} onChange={(e) => setPayroll(e.target.checked)} />Descontada em folha</label>
-          {payroll && (
-            <label className="mt-1 block">De qual contracheque
-              <select className={`${input} mt-1 w-full`} value={personId} onChange={(e) => setPersonId(e.target.value)}>
-                <option value="">Selecione…</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select></label>
-          )}
-        </div>
+      )}
+      {payroll && (
+        <label className="text-sm font-semibold">De qual contracheque
+          <select className={`${input} mt-1 w-full`} value={personId} onChange={(e) => setPersonId(e.target.value)}>
+            <option value="">{initial?.payrollDeducted ? 'Não informado' : 'Selecione…'}</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select></label>
       )}
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={isFixed} onChange={(e) => setIsFixed(e.target.checked)} />Repete todo mês</label>

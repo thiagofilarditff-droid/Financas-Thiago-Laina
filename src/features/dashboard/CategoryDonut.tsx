@@ -2,10 +2,9 @@ import { Cell, Pie, PieChart } from 'recharts';
 import type { Cents } from '../../domain/types';
 import { formatBRL } from '../../domain/money';
 import { ShapesIcon } from './icons';
+import { categoryColor } from '../../ui/categoryColor';
 
-/** The --cat-N tokens of styles.css (slot from the category's own identity, see `categoryColorIndex`);
- *  -1 is the un-itemized part of an invoice, drawn in a plain line color. */
-const color = (colorIndex: number) => (colorIndex < 0 ? 'var(--line-2)' : `var(--cat-${colorIndex + 1})`);
+const color = categoryColor;
 
 const thousands = (c: Cents) => `${(c / 100000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mil`;
 

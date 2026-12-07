@@ -15,23 +15,39 @@ const props = {
   onCreateCategory: async () => {},
 };
 
-test('card payment shows a required card select and hides payroll deduction', async () => {
-  const user = userEvent.setup();
+test('a new expense is paid by Pix/boleto or payroll deduction; no card option', () => {
   render(<ExpenseForm {...props} onSubmit={() => {}} />);
-  expect(screen.getByLabelText('Descontada em folha')).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText('Forma de pagamento'), 'card');
-  expect(screen.queryByLabelText('Descontada em folha')).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Cartão')).toBeRequired();
+  const sel = screen.getByLabelText('Meio de pagamento');
+  expect(sel).toHaveTextContent('Pix / boleto');
+  expect(sel).toHaveTextContent('Desconto em folha');
+  expect(screen.queryByRole('option', { name: 'Cartão' })).not.toBeInTheDocument();
 });
 
 test('payroll deduction asks for the payslip owner', async () => {
   const user = userEvent.setup();
-  render(<ExpenseForm {...props} onSubmit={() => {}} />);
+  const onSubmit = vi.fn();
+  render(<ExpenseForm {...props} onSubmit={onSubmit} />);
   expect(screen.queryByLabelText('De qual contracheque')).not.toBeInTheDocument();
-  await user.click(screen.getByLabelText('Descontada em folha'));
+  await user.selectOptions(screen.getByLabelText('Meio de pagamento'), 'payroll');
   const sel = screen.getByLabelText('De qual contracheque');
   expect(sel).toHaveTextContent('Thiago');
   expect(sel).toHaveTextContent('Laina');
+  await user.type(screen.getByLabelText('Nome'), 'Plano');
+  await user.selectOptions(screen.getByLabelText('Categoria'), 'Saúde');
+  await user.type(screen.getByLabelText('Valor'), '100,00');
+  await user.selectOptions(sel, 'p-laina');
+  await user.click(screen.getByRole('button', { name: 'Salvar despesa' }));
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ payrollDeducted: true, personId: 'p-laina', paymentMethod: 'cash' }));
+});
+
+test('an expense already on a card keeps its card when edited', () => {
+  const initial = {
+    id: 'e1', name: 'Netflix', category: 'Saúde', isFixed: true, defaultCents: 5590, dueDay: null, payrollDeducted: false,
+    personId: null, paymentMethod: 'card' as const, cardId: 'c1', startMonth: '2026-01', endMonth: null, notes: null,
+  };
+  render(<ExpenseForm {...props} initial={initial} onSubmit={() => {}} />);
+  expect(screen.getByLabelText('Meio de pagamento')).toHaveValue('card');
+  expect(screen.getByLabelText('Cartão')).toHaveValue('c1');
 });
 
 test('submitting parses "1.000,00" into 100000 cents', async () => {
@@ -40,17 +56,10 @@ test('submitting parses "1.000,00" into 100000 cents', async () => {
   render(<ExpenseForm {...props} onSubmit={onSubmit} />);
   await user.type(screen.getByLabelText('Nome'), 'Aluguel');
   await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia');
-  await user.type(screen.getByLabelText('Valor padrão'), '1.000,00');
+  await user.type(screen.getByLabelText('Valor'), '1.000,00');
   await user.click(screen.getByRole('button', { name: 'Salvar despesa' }));
   expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
     name: 'Aluguel', category: 'Moradia', defaultCents: 100000, paymentMethod: 'cash',
     payrollDeducted: false, personId: null, cardId: null, isFixed: true, startMonth: '2026-11',
   }));
 });
-
-test('without cards the Cartão option is disabled with a hint', () => {
-  render(<ExpenseForm {...props} cards={[]} onSubmit={() => {}} />);
-  expect(screen.getByRole('option', { name: 'Cartão' })).toBeDisabled();
-  expect(screen.getByText('Cadastre um cartão em Cartões primeiro.')).toBeInTheDocument();
-});
-
